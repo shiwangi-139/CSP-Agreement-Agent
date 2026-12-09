@@ -48,6 +48,7 @@ SCHEMA = {
     "properties": {
         "is_legible": {"type": "boolean"},
         "document_type": {"type": "string", "enum": ["AGREEMENT", "POLICE_VERIFICATION", "IIBF_CERTIFICATE", "OTHER"]},
+        "title": {"type": ["string", "null"]},
         "issue_date": {"type": ["string", "null"]},
         "issue_date_evidence": {"type": ["string", "null"]},
         "three_year_validity_stated": {"type": ["boolean", "null"]},
@@ -67,6 +68,13 @@ def _prompt(doc_type: str) -> str:
         "Answer ONLY with JSON matching this schema: " + json.dumps(SCHEMA["properties"]) + "\n"
         "Rules:\n"
         "- is_legible=false if the page is too blurry, dark, cut off or small to read dates reliably.\n"
+        "- document_type: AGREEMENT, POLICE_VERIFICATION, IIBF_CERTIFICATE, or OTHER. Use OTHER for "
+        "anything that is NOT one of those three - in particular a bank 'Due Diligence Report / KYC "
+        "Verification' or 'Engagement of CSP/Sub Agent' form (fields like 'Name of proposed CSP', "
+        "'National BC Name', 'Details of CSP Applicant'), an application form or receipt, Aadhaar, PAN, "
+        "passbook or bank statement. A photo and a bank stamp do NOT make a page a police verification.\n"
+        "- title: copy the exact main heading printed at the top of the page (e.g. 'FORMAT FOR DUE "
+        "DILIGENCE REPORT AND KYC VERIFICATION'), or null if there is none.\n"
         "- issue_date: YYYY-MM-DD, or null if you cannot read it with certainty. Never guess.\n"
         "  AGREEMENT: the e-stamp 'Certificate Issued Date', else the date under the heading "
         "'CUSTOMER SERVICE POINT AGREEMENT' (\"On this day of ...\").\n"

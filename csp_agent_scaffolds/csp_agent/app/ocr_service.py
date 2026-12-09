@@ -268,9 +268,14 @@ PVR_APPLICATION = [
     r"सेवा\s*निवेदन", r"निवेदन\s*रसीद", r"अनुरोध\s*(?:का\s*प्रकार|संख्या)", r"प्रमाण\s*पत्र\s*का\s*अनुरोध",
     r"रसीद", r"(?:status|स्थिति)\s*:?\s*registered\b", r"(?m)^\s*registered\s*$",
 ]
-# Forms that are not a police verification at all (but mention one).
+# Forms that are not a police verification at all (but mention one). A bank
+# Due Diligence / KYC / "Engagement of CSP/Sub Agent" form carries a photo and
+# a bank stamp that make it look like a police verification; these labels are
+# specific to that form and do not appear on a real PVR or on the agreement.
 NOT_A_PVR = [
     r"due\s+diligence\s+report", r"kyc\s+verification\s+engagement", r"format\s+for\s+due\s+diligence",
+    r"engagement\s+of\s+csp", r"name\s+of\s+proposed\s+csp", r"national\s+bc\s+name",
+    r"details\s+of\s+csp\s+applicant",
 ]
 # The agreement's structure. Its clauses mention "police verification" (of the
 # CSP's staff), and OCR often garbles the heading on stamp paper, so 3 or more
@@ -321,6 +326,14 @@ def classify_allowlist_gate(text: str, filename: str = "", expected_type: Option
     body = (text or "").lower()
 
     structure = _matches(AGREEMENT_MARKERS, body)
+    # A bank Due Diligence / KYC / "Engagement of CSP/Sub Agent" form is never
+    # one of the three documents, even though its photo and bank stamp make it
+    # look like a police verification. Checked before the PVR phrases below so a
+    # "Verification Details: police verification done" line can't rescue it.
+    # Agreements (3+ structure markers) are decided on their own terms below.
+    if _matches(NOT_A_PVR, body) and len(structure) < 3:
+        return (False, "NOT_A_PVR", "This is a bank due-diligence / KYC / CSP-engagement "
+                "form, not a police verification or character certificate.", 0.9)
     # An issued police certificate addressed "To, BANK BC CUSTOMER SERVICE POINT,
     # EKO BHARAT VENTURE" (Maharashtra PCC, Bhushan Nandre) names Eko and the
     # CSP but is not the agreement.
@@ -371,6 +384,19 @@ def classify_allowlist_gate(text: str, filename: str = "", expected_type: Option
         return True, expected_type, f"Uploaded in {expected_type} section; wording needs manual review.", 0.6
 
     return False, "UNKNOWN", "Document did not match any permitted document types (Agreement, PVR, IIBF)", 0.0
+
+
+def wrong_document_signal(text: str) -> Optional[Tuple[str, str]]:
+    """A positive "this is a different document" signal, safe to run on OCR
+    text OR on what the vision model read (its title / evidence). Returns
+    (type, reason) when the text clearly belongs to another document, else
+    None. Used so a form that only looks like a PVR (a photo and a bank stamp)
+    is not accepted as one when OCR missed its printed heading and the vision
+    model guessed a permitted type."""
+    if _matches(NOT_A_PVR, (text or "").lower()):
+        return ("NOT_A_PVR", "This is a bank due-diligence / KYC / CSP-engagement form, "
+                "not a police verification or character certificate.")
+    return None
 
 
 def check_explicit_3year_clause(text: str) -> bool:

@@ -16,7 +16,7 @@ from .auth import require_admin, warn_if_open
 from .db import engine
 from .logging_config import configure_logging
 from .scheduler import get_scheduler_status
-from .api import agent, csp, agreements, documents, ingest, review, campaigns, dashboard, hub, login, portal
+from .api import agent, csp, agreements, documents, ingest, review, campaigns, dashboard, hub, login, portal, vendor
 from .api import terminals as terminals_api
 from .api import sbi_portal as sbi_portal_api
 from .api import sbi_otp as sbi_otp_api
@@ -52,6 +52,8 @@ app.include_router(portal.router, tags=["portal"])
 app.include_router(sbi_otp_api.router, tags=["sbi-otp"])
 # The WhatsApp agent's own API (X-Agent-Key).
 app.include_router(agent.router, prefix="/api/agent", tags=["whatsapp-agent"])
+# The outside AI-calling vendor's pull API (X-Vendor-Key; off until enabled).
+app.include_router(vendor.router, prefix="/api/vendor", tags=["ai-calling-vendor"])
 # Dashboard login (email + password -> session cookie).
 app.include_router(login.router, tags=["login"])
 # Everything else needs a logged-in user (or X-API-Key from the server itself).

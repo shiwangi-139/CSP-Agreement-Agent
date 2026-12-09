@@ -198,6 +198,18 @@ ADMIN_API_KEY = os.getenv("ADMIN_API_KEY", "")
 TBA_CSPS_RM = os.getenv("TBA_CSPS_RM", "").strip().lower()
 AGENT_API_KEY = os.getenv("AGENT_API_KEY", "")
 
+# AI-calling vendor (an OUTSIDE company). Its own key, separate from
+# AGENT_API_KEY so it can be revoked on its own. /api/vendor/* is OFF until
+# VENDOR_CALLS_ENABLED is turned on AND VENDOR_API_KEY is set, so no CSP data
+# leaves until the data-sharing agreement is in place. VENDOR_IP_ALLOWLIST,
+# when set, is the only client IPs allowed (comma-separated; matched against
+# the forwarded client address). UPLOAD_DEADLINE_DAYS is the window the CSP is
+# given to upload after a reminder (the AI call records a date inside it).
+VENDOR_API_KEY = os.getenv("VENDOR_API_KEY", "")
+VENDOR_CALLS_ENABLED = os.getenv("VENDOR_CALLS_ENABLED", "off").strip().lower() in ("1", "on", "true", "yes")
+VENDOR_IP_ALLOWLIST = tuple(s.strip() for s in os.getenv("VENDOR_IP_ALLOWLIST", "").split(",") if s.strip())
+UPLOAD_DEADLINE_DAYS = int(os.getenv("UPLOAD_DEADLINE_DAYS", "15"))
+
 # "Terminal Status" values on the calling sheet that mean the CSP's terminal
 # is not working: such CSPs get the "Inactive" label (not Labels 1-4) and are
 # never sent a message.

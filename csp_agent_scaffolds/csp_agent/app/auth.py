@@ -34,7 +34,7 @@ from typing import Optional
 from fastapi import Depends, Header, HTTPException, Request
 from sqlalchemy.orm import Session
 
-from .config import ADMIN_API_KEY, AGENT_API_KEY
+from .config import ADMIN_API_KEY, AGENT_API_KEY, VENDOR_API_KEY, VENDOR_CALLS_ENABLED, VENDOR_IP_ALLOWLIST
 from .db import get_db
 
 logger = logging.getLogger(__name__)
@@ -186,6 +186,25 @@ def require_agent(x_agent_key: str = Header(default=""), authorization: str = He
     if not key or not _eq(key, AGENT_API_KEY):
         raise HTTPException(status_code=401, detail="Missing or wrong X-Agent-Key.")
     return "whatsapp-agent"
+
+
+def require_vendor(request: Request, x_vendor_key: str = Header(default="")) -> str:
+    """The outside AI-calling vendor. Off until VENDOR_CALLS_ENABLED is on AND
+    VENDOR_API_KEY is set, so no CSP data leaves before the data-sharing
+    agreement is in place. When VENDOR_IP_ALLOWLIST is set, only those client
+    IPs are allowed. The key is separate from AGENT_API_KEY so it can be
+    revoked on its own. Every call is recorded by the audit middleware."""
+    if not VENDOR_CALLS_ENABLED or not VENDOR_API_KEY:
+        raise HTTPException(status_code=503, detail="The vendor calling API is switched off.")
+    if VENDOR_IP_ALLOWLIST:
+        client = (request.headers.get("x-forwarded-for", "").split(",")[0].strip()
+                  or request.headers.get("x-real-ip", "")
+                  or (request.client.host if request.client else ""))
+        if client not in VENDOR_IP_ALLOWLIST:
+            raise HTTPException(status_code=403, detail="This address is not allowed.")
+    if not x_vendor_key or not _eq(x_vendor_key, VENDOR_API_KEY):
+        raise HTTPException(status_code=401, detail="Missing or wrong X-Vendor-Key.")
+    return "ai-calling-vendor"
 
 
 def warn_if_open() -> None:

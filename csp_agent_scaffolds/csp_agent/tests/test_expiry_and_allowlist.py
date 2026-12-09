@@ -204,6 +204,28 @@ def test_bank_due_diligence_form_is_not_a_pvr():
     assert _gate(text) == "NOT_A_PVR"
 
 
+def test_due_diligence_form_rejected_even_when_ocr_only_reads_a_label():
+    # A handwritten/scanned KYC form where OCR caught only one of its field
+    # labels (not the full heading). It must still be turned away, and never
+    # accepted as a PVR because it was dropped in the PVR section.
+    from app.ocr_service import classify_allowlist_gate
+    for partial in ("Details of CSP Applicant Name of proposed CSP Rajni Devi",
+                    "ENGAGEMENT OF CSP/SUB AGENT National BC Name EKO INDIA FINANCIAL SERVICES PVT LTD"):
+        ok, doc_type, _, _ = classify_allowlist_gate(partial, expected_type="POLICE_VERIFICATION")
+        assert not ok and doc_type == "NOT_A_PVR", partial
+
+
+def test_wrong_document_signal_catches_kyc_form_from_model_reading():
+    # The vision-model path: when OCR fails on a handwritten scan, the model
+    # reads the heading. wrong_document_signal(model's title) must flag it so
+    # the KYC form is never accepted as a PVR.
+    from app.ocr_service import wrong_document_signal
+    assert wrong_document_signal("FORMAT FOR DUE DILIGENCE REPORT AND KYC VERIFICATION") is not None
+    assert wrong_document_signal("Engagement of CSP/Sub Agent")[0] == "NOT_A_PVR"
+    # A real police verification heading is not flagged.
+    assert wrong_document_signal("Office of the Superintendent of Police Character Certificate") is None
+
+
 def test_bihar_police_pvr_with_spaced_certificate_and_ocr_artifacts():
     from app.ocr_service import classify_allowlist_gate
     from app.ai.extraction.rules.pvr import extract_pvr

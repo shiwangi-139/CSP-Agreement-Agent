@@ -30,7 +30,7 @@ from typing import Any, Dict, Optional
 
 from ...config import CSP_CODE_REGEX, FOCUSED_REREAD, MODEL_AUTO_FALLBACK
 from ...expiry_engine import calculate_document_expiry, add_years, ExpiryRule, AGREEMENT_DEFAULT_YEARS  # noqa: F401 (add_years re-exported)
-from ...ocr_service import scan_document, classify_allowlist_gate, focused_reread, second_engine_pages, DocumentScan
+from ...ocr_service import scan_document, classify_allowlist_gate, wrong_document_signal, focused_reread, second_engine_pages, DocumentScan
 from ...validation import normalize_csp_code
 from .rules import extract_agreement, extract_pvr, extract_iibf
 from .rules.agreement import HEADING, ESTAMP_LABEL, stated_years
@@ -332,6 +332,18 @@ def extract_document_fields_deterministic(
         if allow_llm_fallback:
             model_ans = _ask_model(scan, "UNKNOWN")
         if model_ans and model_ans.get("is_legible") and model_ans.get("document_type") in ALLOWED_TYPES:
+            # The vision model can read a printed heading OCR missed (e.g. a bank
+            # Due Diligence / KYC / "Engagement of CSP/Sub Agent" form), so
+            # re-check what it actually read before trusting its type: a form
+            # that only looks like a PVR (a photo and a bank stamp) is turned
+            # away, not accepted as one.
+            model_text = " ".join(str(model_ans.get(k) or "")
+                                   for k in ("title", "issue_date_evidence", "holder_name", "csp_name"))
+            wrong = wrong_document_signal(model_text)
+            if wrong:
+                return _result(NOT_ALLOWED, document_type=wrong[0], rejection_reason=wrong[1],
+                               confidence=0.9, extraction_method="MODEL_WRONG_DOCUMENT",
+                               model_provider=model_ans.get("provider"), **common)
             doc_type, gate_conf = model_ans["document_type"], 0.75
         elif hinted and (readable or len(text.strip()) >= 40):
             # Readable or has text, but neither the rules nor the model could name it:
