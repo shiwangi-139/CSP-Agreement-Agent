@@ -34,7 +34,8 @@ from typing import Optional
 from fastapi import Depends, Header, HTTPException, Request
 from sqlalchemy.orm import Session
 
-from .config import ADMIN_API_KEY, AGENT_API_KEY, VENDOR_API_KEY, VENDOR_CALLS_ENABLED, VENDOR_IP_ALLOWLIST
+from .config import (ADMIN_API_KEY, AGENT_API_KEY, VOICE_API_KEY, VOICE_CALLS_ENABLED, VOICE_DISPATCH_KEY,
+                     VOICE_IP_ALLOWLIST)
 from .db import get_db
 
 logger = logging.getLogger(__name__)
@@ -188,23 +189,41 @@ def require_agent(x_agent_key: str = Header(default=""), authorization: str = He
     return "whatsapp-agent"
 
 
-def require_vendor(request: Request, x_vendor_key: str = Header(default="")) -> str:
-    """The outside AI-calling vendor. Off until VENDOR_CALLS_ENABLED is on AND
-    VENDOR_API_KEY is set, so no CSP data leaves before the data-sharing
-    agreement is in place. When VENDOR_IP_ALLOWLIST is set, only those client
+def require_voice(request: Request, x_voice_key: str = Header(default="")) -> str:
+    """The outside AI voice-calling partner. Off until VOICE_CALLS_ENABLED is on
+    AND VOICE_API_KEY is set, so no CSP data leaves before the data-sharing
+    agreement is in place. When VOICE_IP_ALLOWLIST is set, only those client
     IPs are allowed. The key is separate from AGENT_API_KEY so it can be
     revoked on its own. Every call is recorded by the audit middleware."""
-    if not VENDOR_CALLS_ENABLED or not VENDOR_API_KEY:
-        raise HTTPException(status_code=503, detail="The vendor calling API is switched off.")
-    if VENDOR_IP_ALLOWLIST:
+    if not VOICE_CALLS_ENABLED or not VOICE_API_KEY:
+        raise HTTPException(status_code=503, detail="The voice calling API is switched off.")
+    if VOICE_IP_ALLOWLIST:
         client = (request.headers.get("x-forwarded-for", "").split(",")[0].strip()
                   or request.headers.get("x-real-ip", "")
                   or (request.client.host if request.client else ""))
-        if client not in VENDOR_IP_ALLOWLIST:
+        if client not in VOICE_IP_ALLOWLIST:
             raise HTTPException(status_code=403, detail="This address is not allowed.")
-    if not x_vendor_key or not _eq(x_vendor_key, VENDOR_API_KEY):
-        raise HTTPException(status_code=401, detail="Missing or wrong X-Vendor-Key.")
-    return "ai-calling-vendor"
+    if not x_voice_key or not _eq(x_voice_key, VOICE_API_KEY):
+        raise HTTPException(status_code=401, detail="Missing or wrong X-Voice-Key.")
+    return "ai-voice-agent"
+
+
+def require_voice_dispatch(request: Request, x_voice_dispatch_key: str = Header(default="")) -> str:
+    """The partner's call-END callback (POST /api/voice/call-result). Uses its
+    OWN key (VOICE_DISPATCH_KEY), separate from the read key, so the two
+    directions can be revoked independently. Off until VOICE_CALLS_ENABLED is on
+    AND VOICE_DISPATCH_KEY is set. Same IP allowlist as the read API."""
+    if not VOICE_CALLS_ENABLED or not VOICE_DISPATCH_KEY:
+        raise HTTPException(status_code=503, detail="The voice calling API is switched off.")
+    if VOICE_IP_ALLOWLIST:
+        client = (request.headers.get("x-forwarded-for", "").split(",")[0].strip()
+                  or request.headers.get("x-real-ip", "")
+                  or (request.client.host if request.client else ""))
+        if client not in VOICE_IP_ALLOWLIST:
+            raise HTTPException(status_code=403, detail="This address is not allowed.")
+    if not x_voice_dispatch_key or not _eq(x_voice_dispatch_key, VOICE_DISPATCH_KEY):
+        raise HTTPException(status_code=401, detail="Missing or wrong X-Voice-Dispatch-Key.")
+    return "ai-voice-dispatch"
 
 
 def warn_if_open() -> None:

@@ -273,6 +273,14 @@ def staff_list_text(name: str, count: int, codes: str) -> str:
             "get the documents uploaded; each CSP has their upload link on WhatsApp.\n— Eko")
 
 
+def _voice_message(c):
+    """A follow-up after an AI voice call. The caller composes the Hindi and
+    English text (per call outcome) and passes it as voice_hi / voice_en, so the
+    wording stays with us even though the partner placed the call."""
+    return (c.get("subject") or f"Follow-up after our call | KO {c['csp_code']}",
+            c.get("voice_hi", ""), c.get("voice_en", ""))
+
+
 TEMPLATES = {
     "RENEWAL_NOTICE": _renewal_notice,
     "RENEWAL_FOLLOWUP": _renewal_followup,
@@ -289,6 +297,7 @@ TEMPLATES = {
     "ESCALATION_DC": _escalation("DC"),
     "UPLOAD_NUDGE": _upload_nudge,
     "FINAL_NOTICE": _final_notice,
+    "VOICE_MESSAGE": _voice_message,
     **{k: _plan(k) for k in ("PLAN_REMINDED", "PLAN_WARNING", "PLAN_CLOSING_SOON", "PLAN_CLOSING_NOW")},
 }
 CSP_FACING = {"RENEWAL_NOTICE", "RENEWAL_FOLLOWUP", "RENEWAL_FINAL", "UPLOAD_MISSING",

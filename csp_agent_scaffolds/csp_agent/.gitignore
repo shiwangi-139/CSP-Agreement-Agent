@@ -3,7 +3,19 @@
 credentials.json
 gmail_token.json
 gmail_token_*.json
+gmail_token*.json
 *.pem
+
+# Database dumps -- never commit (contain real CSP/KYC data)
+*.dump
+*.sql
+csp.dump
+csp.sql
+
+# Bundled binaries / vendored tools / zips
+*.zip
+tesseract/
+sbi_otp_relay_app/
 
 # Data
 storage/

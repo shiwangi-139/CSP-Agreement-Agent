@@ -198,16 +198,20 @@ ADMIN_API_KEY = os.getenv("ADMIN_API_KEY", "")
 TBA_CSPS_RM = os.getenv("TBA_CSPS_RM", "").strip().lower()
 AGENT_API_KEY = os.getenv("AGENT_API_KEY", "")
 
-# AI-calling vendor (an OUTSIDE company). Its own key, separate from
-# AGENT_API_KEY so it can be revoked on its own. /api/vendor/* is OFF until
-# VENDOR_CALLS_ENABLED is turned on AND VENDOR_API_KEY is set, so no CSP data
-# leaves until the data-sharing agreement is in place. VENDOR_IP_ALLOWLIST,
+# AI voice-calling partner (an OUTSIDE company). Its own key, separate from
+# AGENT_API_KEY so it can be revoked on its own. /api/voice/* is OFF until
+# VOICE_CALLS_ENABLED is turned on AND VOICE_API_KEY is set, so no CSP data
+# leaves until the data-sharing agreement is in place. VOICE_IP_ALLOWLIST,
 # when set, is the only client IPs allowed (comma-separated; matched against
 # the forwarded client address). UPLOAD_DEADLINE_DAYS is the window the CSP is
 # given to upload after a reminder (the AI call records a date inside it).
-VENDOR_API_KEY = os.getenv("VENDOR_API_KEY", "")
-VENDOR_CALLS_ENABLED = os.getenv("VENDOR_CALLS_ENABLED", "off").strip().lower() in ("1", "on", "true", "yes")
-VENDOR_IP_ALLOWLIST = tuple(s.strip() for s in os.getenv("VENDOR_IP_ALLOWLIST", "").split(",") if s.strip())
+VOICE_API_KEY = os.getenv("VOICE_API_KEY", "")
+VOICE_CALLS_ENABLED = os.getenv("VOICE_CALLS_ENABLED", "off").strip().lower() in ("1", "on", "true", "yes")
+VOICE_IP_ALLOWLIST = tuple(s.strip() for s in os.getenv("VOICE_IP_ALLOWLIST", "").split(",") if s.strip())
+# The key the partner uses to call POST /api/voice/call-result (the call-END
+# callback). Separate from VOICE_API_KEY so each direction's key can be rotated
+# on its own. The callback is off unless VOICE_CALLS_ENABLED is on AND this is set.
+VOICE_DISPATCH_KEY = os.getenv("VOICE_DISPATCH_KEY", "")
 UPLOAD_DEADLINE_DAYS = int(os.getenv("UPLOAD_DEADLINE_DAYS", "15"))
 
 # "Terminal Status" values on the calling sheet that mean the CSP's terminal
